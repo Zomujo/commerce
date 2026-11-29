@@ -32,21 +32,43 @@ const FileUpload = forwardRef<FileUploadHandle, FileUploadProps>(
         setUploading(true);
         setError('');
         try {
-          const { uploadUrl, fileUrl } = await ApiClient.getUploadUrl(pendingFile.name, pendingFile.type);
+          let uploadUrl: string;
+          let fileUrl: string;
+          try {
+            ({ uploadUrl, fileUrl } = await ApiClient.getUploadUrl(pendingFile.name, pendingFile.type));
+          } catch (err) {
+            console.error('[FileUpload] Could not get upload URL:', err);
+            throw new Error('Upload failed: could not prepare the upload. Please check you are logged in and try again.');
+          }
 
-          await fetch(uploadUrl, {
-            method: 'PUT',
-            body: pendingFile,
-            headers: { 'Content-Type': pendingFile.type },
-          });
+          let res: Response;
+          try {
+            res = await fetch(uploadUrl, {
+              method: 'PUT',
+              body: pendingFile,
+              headers: { 'Content-Type': pendingFile.type },
+            });
+          } catch (err) {
+            // Network errors and CORS blocks both surface as a bare TypeError; the browser hides the reason.
+            console.error('[FileUpload] Upload request blocked or network error:', err);
+            throw new Error('Upload failed: could not reach the file storage server. Please try again, or contact support if it keeps happening.');
+          }
+
+          if (!res.ok) {
+            console.error('[FileUpload] Storage rejected upload:', res.status, await res.text().catch(() => ''));
+            throw new Error(
+              res.status === 403
+                ? 'Upload failed: the upload link was rejected or has expired. Please try again.'
+                : `Upload failed: the storage server returned an error (${res.status}). Please try again.`
+            );
+          }
 
           onChange(fileUrl);
           setPendingFile(null);
           setPreview('');
           return fileUrl;
         } catch (err: unknown) {
-          console.error('[FileUpload] Upload error:', err);
-          setError(err instanceof Error ? err.message : 'Upload failed');
+          setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
           throw err;
         } finally {
           setUploading(false);
