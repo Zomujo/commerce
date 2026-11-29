@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
         hostname: 'storage.googleapis.com',
       },
       {
+        protocol: 'https',
+        hostname: 'cdn.wgtradeafrica.com',
+      },
+      {
         protocol: 'http',
         hostname: 'localhost',
       },
